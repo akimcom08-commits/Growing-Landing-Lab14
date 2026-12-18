@@ -507,11 +507,48 @@ function updateMessageCounter() {
 contactMessage.value = (localStorage.getItem("draft") ?? "").slice(0, 500);
 updateMessageCounter();
 
+// ЛР 14: остальные поля сохраняем в SessionStorage до закрытия вкладки.
+// В LocalStorage по-прежнему хранится текст сообщения под ключом draft.
+const formDraftKey = "lab14-form-draft";
+
+function saveContactDraft() {
+  // Собираем текущие значения. checked содержит true или false для галочки.
+  const draft = {
+    name: contactName.value,
+    email: contactEmail.value,
+    phone: contactPhone.value,
+    service: contactService.value,
+    consent: contactConsent.checked,
+  };
+  // Хранилище принимает строки, поэтому преобразуем объект в JSON.
+  sessionStorage.setItem(formDraftKey, JSON.stringify(draft));
+}
+
+function restoreContactDraft() {
+  try {
+    // После F5 читаем JSON этой вкладки и восстанавливаем исходные значения.
+    const draft = JSON.parse(sessionStorage.getItem(formDraftKey)) ?? {};
+    contactName.value = draft.name ?? "";
+    contactEmail.value = draft.email ?? "";
+    contactPhone.value = draft.phone ?? "";
+    contactService.value = draft.service ?? "";
+    contactConsent.checked = draft.consent === true;
+  } catch {
+    // Повреждённый черновик формы удаляем, чтобы он не мешал загрузке сайта.
+    sessionStorage.removeItem(formDraftKey);
+  }
+}
+
+restoreContactDraft();
+contactForm.addEventListener("input", saveContactDraft);
+contactForm.addEventListener("change", saveContactDraft);
+
 // ЛР 13: отправка формы
 contactForm.addEventListener("submit", async (event) => {
   // ЛР 13: без перезагрузки страницы
   event.preventDefault();
   if (sending) return;
+  saveContactDraft();
   // ЛР 13: очистить старую ошибку имени
   nameError.textContent = "";
   // ЛР 13: очистить старую ошибку email
@@ -613,6 +650,7 @@ contactForm.addEventListener("submit", async (event) => {
     contactForm.reset();
     updateMessageCounter();
     localStorage.removeItem("draft");
+    sessionStorage.removeItem(formDraftKey);
     setState("success", result);
   } catch (error) {
     setState("error", error.message);
